@@ -6,7 +6,19 @@ export const isLegacyCourseTextIndexError = (error) =>
   /language override unsupported/i.test(error?.message || "");
 
 export async function repairLegacyCourseTextIndex() {
-  const indexes = await Course.collection.indexes();
+  let indexes = [];
+  try {
+    indexes = await Course.collection.indexes();
+  } catch (error) {
+    const isMissingCollection =
+      error?.code === 26 ||
+      error?.codeName === "NamespaceNotFound" ||
+      /ns does not exist/i.test(error?.message || "");
+    if (!isMissingCollection) {
+      throw error;
+    }
+  }
+
   const legacyTextIndexes = indexes.filter(
     (index) => hasTextIndex(index) && index.language_override !== "searchLanguage",
   );

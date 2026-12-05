@@ -3,7 +3,7 @@ import axios from "axios";
 const DEV_AUTH_STORAGE_KEY = "cloud-desk-dev-auth";
 
 const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: import.meta.env.VITE_API_URL || "/api",
   withCredentials: true, // by adding this field browser will send the cookies to server automatically, on every single req
 });
 

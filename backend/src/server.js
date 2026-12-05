@@ -1,5 +1,7 @@
 import express from "express";
+import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import cors from "cors";
 import http from "http";
 import { randomUUID } from "crypto";
@@ -28,18 +30,34 @@ import { normalizeSessionLanguage } from "./lib/sessionLanguage.js";
 const app = express();
 const httpServer = http.createServer(app);
 
-const __dirname = path.resolve();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const normalizeOrigin = (url = "") => url.trim().replace(/\/+$/, "");
+const allowedOrigins = (ENV.CLIENT_URL || "")
+  .split(",")
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const corsOrigin = (origin, callback) => {
+  if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(normalizeOrigin(origin))) {
+    return callback(null, true);
+  }
+  return callback(new Error(`Origin ${origin} not allowed by CORS`));
+};
 
 // middleware
+app.set("trust proxy", 1);
 app.use(express.json());
 // credentials:true meaning?? => server allows a browser to include cookies on request
-app.use(cors({ origin: ENV.CLIENT_URL, credentials: true }));
+app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(clerkMiddleware()); // this adds auth field to request object: req.auth()
 
 const io = new Server(httpServer, {
   cors: {
-    origin: ENV.CLIENT_URL, // Allow requests from your frontend
+    origin: corsOrigin, // Allow requests from your frontend
     methods: ["GET", "POST"],
+    credentials: true,
   },
 });
 
@@ -1173,20 +1191,33 @@ app.get("/health", (req, res) => {
 
 // make our app ready for deployment
 if (ENV.NODE_ENV === "production") {
-  app.use(express.static(path.join(__dirname, "../frontend/dist")));
+  const frontendDistPath = path.resolve(__dirname, "../../frontend/dist");
+  const indexHtmlPath = path.join(frontendDistPath, "index.html");
 
-  app.get("/{*any}", (req, res) => {
-    res.sendFile(path.join(__dirname, "../frontend", "dist", "index.html"));
-  });
+  if (fs.existsSync(indexHtmlPath)) {
+    app.use(express.static(frontendDistPath));
+
+    app.get("/{*any}", (req, res) => {
+      if (req.path.startsWith("/api")) {
+        return res.status(404).json({ message: "API route not found" });
+      }
+      res.sendFile(indexHtmlPath);
+    });
+  } else {
+    console.warn("⚠️ frontend/dist/index.html not found; skipping static frontend serving");
+  }
 }
+
+const PORT = ENV.PORT || 3000;
 
 const startServer = async () => {
   try {
     await connectDB();
     await repairLegacyCourseTextIndex();
-    httpServer.listen(ENV.PORT, () => console.log("Server is running on port:", ENV.PORT));
+    httpServer.listen(PORT, () => console.log("Server is running on port:", PORT));
   } catch (error) {
     console.error("💥 Error starting the server", error);
+    process.exit(1);
   }
 };
 

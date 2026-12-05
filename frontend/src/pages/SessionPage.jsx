@@ -170,9 +170,21 @@ function SessionPage() {
     let isActive = true;
     let socket = null;
 
+    const resolveSocketUrl = () => {
+      if (import.meta.env.VITE_SOCKET_URL) return import.meta.env.VITE_SOCKET_URL;
+      const apiUrl = import.meta.env.VITE_API_URL || "";
+      if (/^https?:\/\//i.test(apiUrl)) {
+        try {
+          return new URL(apiUrl).origin;
+        } catch {
+          // Fall back to default socket origin below.
+        }
+      }
+      return import.meta.env.MODE === "development" ? "http://localhost:3000" : "/";
+    };
+
     const connectSocket = async () => {
-      const socketURL =
-        import.meta.env.MODE === "development" ? "http://localhost:3000" : "/";
+      const socketURL = resolveSocketUrl();
 
       if (!isActive) return;
 
