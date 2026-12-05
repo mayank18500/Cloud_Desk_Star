@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useAuth as useClerkAuth, useClerk, useUser as useClerkUser } from "@clerk/clerk-react";
 import { AuthContext } from "./AuthContext";
+import { setAuthTokenGetter } from "../lib/axios";
 
 const DEV_AUTH_STORAGE_KEY = "cloud-desk-dev-auth";
 const ENABLE_DEV_AUTH = import.meta.env.VITE_ENABLE_DEV_AUTH === "true";
@@ -45,6 +46,10 @@ const buildDevUser = (session) => {
 
 function DevAuthProvider({ children }) {
   const [session, setSession] = useState(() => parseStoredDevAuth());
+
+  useLayoutEffect(() => {
+    setAuthTokenGetter(null);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -91,6 +96,11 @@ function ClerkAuthProvider({ children }) {
   const { user, isLoaded, isSignedIn } = useClerkUser();
   const { getToken } = useClerkAuth();
   const { signOut } = useClerk();
+
+  useLayoutEffect(() => {
+    setAuthTokenGetter(getToken);
+    return () => setAuthTokenGetter(null);
+  }, [getToken]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
