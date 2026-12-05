@@ -3,8 +3,12 @@
   "version": "1.0.0",
   "main": "src/server.js",
   "scripts": {
+    "build": "if [ -d ../frontend ]; then npm install --prefix ../frontend --include=dev && npm run build --prefix ../frontend; fi",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   },
   "type": "module",
   "keywords": [],
